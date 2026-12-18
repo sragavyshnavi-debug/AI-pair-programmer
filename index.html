@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AI Pair Programmer</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #10131c;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            padding: 20px;
+            background: #191e2b;
+            border-bottom: 1px solid #343b4e;
+        }
+
+        header h2 { color: #70a5ff; }
+
+        header p {
+            color: #aab3c5;
+            margin-top: 6px;
+            font-size: 13px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .panel {
+            background: #191e2b;
+            padding: 18px;
+            border-radius: 12px;
+            min-height: 550px;
+        }
+
+        h3 {
+            margin-bottom: 15px;
+            color: #70a5ff;
+        }
+
+        h4 {
+            margin: 16px 0 8px;
+            color: #9ba9bf;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        textarea, select {
+            width: 100%;
+            background: #0d111a;
+            color: #e7eaf0;
+            border: 1px solid #343b4e;
+            padding: 12px;
+            border-radius: 8px;
+            outline: none;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        textarea { resize: vertical; }
+
+        select {
+            width: auto;
+            padding: 8px 12px;
+            cursor: pointer;
+        }
+
+        #code {
+            height: 300px;
+            font-family: Consolas, monospace;
+            tab-size: 4;
+        }
+
+        #stdin {
+            height: 60px;
+            font-family: Consolas, monospace;
+        }
+
+        #question {
+            height: 75px;
+            margin-top: 12px;
+        }
+
+        button {
+            padding: 10px 14px;
+            border: none;
+            border-radius: 7px;
+            background: #3478f6;
+            color: white;
+            cursor: pointer;
+            margin-top: 10px;
+            margin-right: 5px;
+            font-size: 14px;
+        }
+
+        button:hover { background: #205bc4; }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar label {
+            color: #9ba9bf;
+            font-size: 13px;
+        }
+
+        .check {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #9ba9bf;
+            font-size: 13px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .run { background: #16865b; }
+        .run:hover { background: #0f6847; }
+
+        .voice { background: #784de0; }
+        .voice:hover { background: #5f3bb8; }
+        .voice.active { background: #d43e55; }
+
+        .chip {
+            background: #292e3b;
+            border: 1px solid #343b4e;
+            font-size: 13px;
+            padding: 7px 11px;
+            margin-top: 6px;
+        }
+
+        .chip:hover { background: #343b4e; }
+
+        .grey { background: #3a4155; }
+        .grey:hover { background: #4b5470; }
+
+        #applyCode { background: #16865b; }
+
+        #output {
+            background: #090d15;
+            border: 1px solid #343b4e;
+            border-radius: 8px;
+            padding: 12px;
+            min-height: 90px;
+            max-height: 220px;
+            overflow: auto;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        #output .err { color: #ff7b8b; }
+        #output .ok { color: #6be3a5; }
+        #output .muted { color: #7d8aa3; }
+
+        #preview {
+            display: none;
+            width: 100%;
+            height: 220px;
+            margin-top: 10px;
+            background: white;
+            border: 1px solid #343b4e;
+            border-radius: 8px;
+        }
+
+        #chat {
+            height: 300px;
+            overflow-y: auto;
+            background: #0d111a;
+            border: 1px solid #343b4e;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .message {
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        .user { background: #243b62; }
+        .ai { background: #292e3b; }
+
+        .message pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background: #090d15;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 6px;
+            overflow-x: auto;
+        }
+
+        .message code {
+            font-family: Consolas, monospace;
+            font-size: 13px;
+        }
+
+        .status {
+            color: #9ba9bf;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        @media (max-width: 800px) {
+            .container { grid-template-columns: 1fr; }
+            .panel { min-height: auto; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h2>AI Pair Programmer</h2>
+        <p>Write, run, debug and understand code with AI and voice interaction</p>
+    </header>
+
+    <main class="container">
+
+        <!-- CODE EDITOR + RUN -->
+        <section class="panel">
+
+            <h3>Code Editor</h3>
+
+            <div class="toolbar">
+                <label for="language">Language:</label>
+                <select id="language" onchange="onLanguageChange()">
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="java">Java</option>
+                    <option value="c">C</option>
+                    <option value="cpp">C++</option>
+                    <option value="html">HTML</option>
+                </select>
+            </div>
+
+            <textarea
+                id="code"
+                placeholder="Write or paste your code here..."
+                spellcheck="false"
+            ></textarea>
+
+            <h4>Input (stdin)</h4>
+            <textarea
+                id="stdin"
+                placeholder="Optional: input for your program, one value per line"
+                spellcheck="false"
+            ></textarea>
+
+            <div class="actions">
+                <button class="run" id="runBtn" onclick="runCode()">▶ Run Code</button>
+                <button class="grey" onclick="clearCode()">Clear</button>
+                <button class="grey" onclick="copyCode()">Copy</button>
+                <button id="applyCode" onclick="applySuggestedCode()" hidden>Apply Suggested Code</button>
+            </div>
+
+            <label class="check">
+                <input type="checkbox" id="explainResult" checked>
+                Let AI explain the output or error after running
+            </label>
+
+            <h4>Output</h4>
+            <div id="output"><span class="muted">Run your code to see the output here.</span></div>
+            <iframe id="preview" sandbox="allow-scripts" title="HTML preview"></iframe>
+
+            <p class="status" id="runStatus">Ready.</p>
+
+        </section>
+
+
+        <!-- AI CHAT -->
+        <section class="panel">
+
+            <h3>AI Programming Assistant</h3>
+
+            <h4>Quick actions</h4>
+            <div>
+                <button class="chip" onclick="explainCode('explain')">💡 Explain</button>
+                <button class="chip" onclick="explainCode('line_by_line')">📋 Line by line</button>
+                <button class="chip" onclick="explainCode('debug')">🐞 Debug</button>
+                <button class="chip" onclick="explainCode('optimize')">⚡ Optimize</button>
+                <button class="chip" onclick="explainCode('complexity')">⏱ Complexity</button>
+                <button class="chip" onclick="explainCode('comments')">💬 Add comments</button>
+                <button class="chip" onclick="explainCode('tests')">🧪 Test cases</button>
+            </div>
+
+            <h4>Chat</h4>
+            <div id="chat">
+                <div class="message ai">
+                    Hello! I am your AI Pair Programmer.<br><br>
+                    Write code, press <b>Run Code</b> to execute it, or use the quick actions
+                    to explain, debug and optimize it.
+                </div>
+            </div>
+
+            <textarea
+                id="question"
+                placeholder="Ask your programming question... (Enter to send, Shift+Enter for new line)"
+            ></textarea>
+
+            <div class="actions">
+                <button onclick="sendMessage()" id="sendBtn">Send Message</button>
+                <button class="voice" onclick="startVoice()" id="voiceBtn">🎤 Speak</button>
+                <button class="grey" onclick="stopSpeaking()">Stop Voice</button>
+                <button class="grey" onclick="speakLatestResponse()">🔊 Speak AI Response</button>
+            </div>
+
+            <p class="status" id="status">Ready to help you code.</p>
+
+        </section>
+
+    </main>
+
+
+    <script>
+        const chat = document.getElementById("chat");
+        const codeEditor = document.getElementById("code");
+        const stdinInput = document.getElementById("stdin");
+        const languageSelect = document.getElementById("language");
+        const questionInput = document.getElementById("question");
+        const statusText = document.getElementById("status");
+        const runStatus = document.getElementById("runStatus");
+        const outputBox = document.getElementById("output");
+        const preview = document.getElementById("preview");
+        const sendBtn = document.getElementById("sendBtn");
+        const runBtn = document.getElementById("runBtn");
+        const voiceBtn = document.getElementById("voiceBtn");
+        const applyBtn = document.getElementById("applyCode");
+        const explainResult = document.getElementById("explainResult");
+
+        let history = [];
+        let suggestedCode = "";
+        let lastOutput = "";
+        let lastAiText = "";
+        let recognition = null;
+        let listening = false;
+
+        const STARTERS = {
+            python: 'name = input("Your name: ")\nprint("Hello,", name)\n',
+            javascript: 'console.log("Hello, World!");\n',
+            java: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, World!");\n    }\n}\n',
+            c: '#include <stdio.h>\n\nint main() {\n    printf("Hello, World!\\n");\n    return 0;\n}\n',
+            cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!" << endl;\n    return 0;\n}\n',
+            html: '<!DOCTYPE html>\n<html>\n<body>\n  <h1>Hello, World!</h1>\n</body>\n</html>\n'
+        };
+
+
+        /* ---------- Helpers ---------- */
+
+        function escapeHTML(text) {
+            return text.replace(/[&<>"']/g, function (char) {
+                return {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;"
+                }[char];
+            });
+        }
+
+        function formatMessage(text) {
+            const escaped = escapeHTML(text);
+
+            return escaped.replace(
+                /```(?:[a-zA-Z0-9_+-]+)?\s*\n?([\s\S]*?)```/g,
+                function (match, code) {
+                    return "<pre><code>" + code + "</code></pre>";
+                }
+            ).replace(/\n/g, "<br>");
+        }
+
+        function addMessage(text, sender) {
+            const message = document.createElement("div");
+            message.className = "message " + sender;
+
+            if (sender === "ai") {
+                message.innerHTML = formatMessage(text);
+                lastAiText = text;
+            } else {
+                message.textContent = text;
+            }
+
+            chat.appendChild(message);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function captureSuggestedCode(answer) {
+            const match = answer.match(
+                /```(?:[a-zA-Z0-9_+-]+)?\s*\n?([\s\S]*?)```/
+            );
+
+            if (match) {
+                suggestedCode = match[1].trim();
+                applyBtn.hidden = false;
+            } else {
+                suggestedCode = "";
+                applyBtn.hidden = true;
+            }
+        }
+
+        async function postJSON(url, body) {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Request failed.");
+            }
+
+            return data;
+        }
+
+        function requireCode() {
+            if (!codeEditor.value.trim()) {
+                alert("Please write some code first.");
+                return false;
+            }
+            return true;
+        }
+
+
+        /* ---------- Language ---------- */
+
+        function onLanguageChange() {
+            if (!codeEditor.value.trim()) {
+                codeEditor.value = STARTERS[languageSelect.value] || "";
+            }
+        }
+
+
+        /* ---------- Run code ---------- */
+
+        function showOutput(parts) {
+            outputBox.innerHTML = "";
+
+            parts.forEach(function (part) {
+                const span = document.createElement("span");
+                span.className = part.cls || "";
+                span.textContent = part.text;
+                outputBox.appendChild(span);
+            });
+        }
+
+        async function runCode() {
+            if (!requireCode()) return;
+
+            const language = languageSelect.value;
+
+            runBtn.disabled = true;
+            runStatus.textContent = "Running...";
+            preview.style.display = "none";
+            showOutput([{ text: "Running...", cls: "muted" }]);
+
+            // HTML runs in the browser inside a sandboxed iframe
+            if (language === "html") {
+                preview.srcdoc = codeEditor.value;
+                preview.style.display = "block";
+                showOutput([{ text: "HTML preview shown below.", cls: "ok" }]);
+                runStatus.textContent = "HTML rendered.";
+                lastOutput = "HTML preview rendered successfully.";
+                runBtn.disabled = false;
+                return;
+            }
+
+            try {
+                const wantExplain = explainResult.checked;
+
+                const data = await postJSON("/api/run", {
+                    code: codeEditor.value,
+                    language: language,
+                    stdin: stdinInput.value,
+                    explain_result: wantExplain
+                });
+
+                const parts = [];
+
+                if (data.stdout) {
+                    parts.push({ text: data.stdout });
+                }
+
+                if (data.stderr) {
+                    parts.push({ text: (data.stdout ? "\n" : "") + data.stderr, cls: "err" });
+                }
+
+                if (!data.stdout && !data.stderr) {
+                    parts.push({ text: "(program finished with no output)", cls: "muted" });
+                }
+
+                showOutput(parts);
+
+                lastOutput = [data.stdout, data.stderr].filter(Boolean).join("\n");
+
+                const stageLabel = {
+                    compile: "Compile error",
+                    timeout: "Timed out",
+                    run: data.exit_code === 0 ? "Finished successfully" : "Runtime error"
+                }[data.stage] || "Done";
+
+                runStatus.textContent =
+                    stageLabel + " · exit code " + data.exit_code + " · " + data.time + "s";
+
+                if (data.ai_explanation) {
+                    addMessage("▶ Run result explained:\n\n" + data.ai_explanation, "ai");
+                    history.push(
+                        { role: "user", text: "I ran my code. Output:\n" + lastOutput },
+                        { role: "model", text: data.ai_explanation }
+                    );
+                    captureSuggestedCode(data.ai_explanation);
+                }
+
+            } catch (error) {
+                showOutput([{ text: "Error: " + error.message, cls: "err" }]);
+                runStatus.textContent = "Could not run the code.";
+            } finally {
+                runBtn.disabled = false;
+            }
+        }
+
+
+        /* ---------- Explain modes ---------- */
+
+        const MODE_LABELS = {
+            explain: "Explain this code",
+            line_by_line: "Explain this code line by line",
+            debug: "Find and fix bugs in this code",
+            optimize: "Optimize this code",
+            complexity: "Analyze the time and space complexity",
+            comments: "Add comments to this code",
+            tests: "Write test cases for this code"
+        };
+
+        async function explainCode(mode) {
+            if (!requireCode()) return;
+
+            addMessage(MODE_LABELS[mode], "user");
+            statusText.textContent = "AI is analyzing your code...";
+
+            try {
+                const data = await postJSON("/api/explain", {
+                    code: codeEditor.value,
+                    language: languageSelect.value,
+                    mode: mode
+                });
+
+                addMessage(data.reply, "ai");
+
+                history.push(
+                    { role: "user", text: MODE_LABELS[mode] },
+                    { role: "model", text: data.reply }
+                );
+
+                captureSuggestedCode(data.reply);
+                statusText.textContent = "Done.";
+
+            } catch (error) {
+                addMessage("Error: " + error.message, "ai");
+                statusText.textContent = "Something went wrong.";
+            }
+        }
+
+
+        /* ---------- Chat ---------- */
+
+        async function sendMessage() {
+            const question = questionInput.value.trim();
+
+            if (!question) {
+                alert("Please enter a question.");
+                return;
+            }
+
+            addMessage(question, "user");
+            questionInput.value = "";
+
+            sendBtn.disabled = true;
+            statusText.textContent = "AI is thinking...";
+
+            try {
+                const data = await postJSON("/api/chat", {
+                    message: question,
+                    code: codeEditor.value,
+                    language: languageSelect.value,
+                    output: lastOutput,
+                    history: history
+                });
+
+                addMessage(data.reply, "ai");
+
+                history.push(
+                    { role: "user", text: question },
+                    { role: "model", text: data.reply }
+                );
+
+                captureSuggestedCode(data.reply);
+                statusText.textContent = "Response received successfully.";
+
+            } catch (error) {
+                addMessage("Error: " + error.message, "ai");
+                statusText.textContent = "Something went wrong.";
+            } finally {
+                sendBtn.disabled = false;
+            }
+        }
+
+
+        /* ---------- Editor actions ---------- */
+
+        function applySuggestedCode() {
+            if (!suggestedCode) return;
+
+            codeEditor.value = suggestedCode;
+            applyBtn.hidden = true;
+            statusText.textContent = "Suggested code applied. Press Run Code to test it.";
+        }
+
+        function clearCode() {
+            codeEditor.value = "";
+            stdinInput.value = "";
+            lastOutput = "";
+            preview.style.display = "none";
+            preview.srcdoc = "";
+            showOutput([{ text: "Run your code to see the output here.", cls: "muted" }]);
+            runStatus.textContent = "Ready.";
+        }
+
+        async function copyCode() {
+            if (!codeEditor.value) return;
+
+            try {
+                await navigator.clipboard.writeText(codeEditor.value);
+                runStatus.textContent = "Code copied to clipboard.";
+            } catch (error) {
+                codeEditor.select();
+                document.execCommand("copy");
+                runStatus.textContent = "Code copied.";
+            }
+        }
+
+
+        /* ---------- Voice: speech to text ---------- */
+
+        function startVoice() {
+            const SpeechRecognition =
+                window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!SpeechRecognition) {
+                alert("Speech recognition is not supported in this browser. Try Chrome or Edge.");
+                return;
+            }
+
+            // Second click stops listening
+            if (listening && recognition) {
+                recognition.stop();
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = function () {
+                listening = true;
+                voiceBtn.classList.add("active");
+                voiceBtn.textContent = "⏹ Listening...";
+                statusText.textContent = "Listening... speak your question.";
+            };
+
+            recognition.onresult = function (event) {
+                const transcript = event.results[0][0].transcript;
+                questionInput.value = (questionInput.value + " " + transcript).trim();
+                statusText.textContent = "Voice captured. Press Send Message.";
+            };
+
+            recognition.onerror = function (event) {
+                statusText.textContent = "Voice error: " + event.error;
+            };
+
+            recognition.onend = function () {
+                listening = false;
+                voiceBtn.classList.remove("active");
+                voiceBtn.textContent = "🎤 Speak";
+            };
+
+            recognition.start();
+        }
+
+
+        /* ---------- Voice: text to speech ---------- */
+
+        function speak(text) {
+            if (!("speechSynthesis" in window)) {
+                alert("Text-to-speech is not supported in this browser.");
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+
+            // Don't read code blocks aloud
+            const clean = text
+                .replace(/```[\s\S]*?```/g, " (code block skipped) ")
+                .replace(/[*_`#>]/g, "")
+                .trim();
+
+            if (!clean) return;
+
+            const utterance = new SpeechSynthesisUtterance(clean);
+            utterance.lang = "en-US";
+            utterance.rate = 1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function speakLatestResponse() {
+            if (!lastAiText) {
+                alert("There is no AI response to read yet.");
+                return;
+            }
+            speak(lastAiText);
+        }
+
+        function stopSpeaking() {
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+
+        /* ---------- Keyboard shortcuts ---------- */
+
+        // Enter sends the chat message, Shift+Enter adds a new line
+        questionInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Tab inserts 4 spaces in the code editor instead of changing focus
+        codeEditor.addEventListener("keydown", function (event) {
+            if (event.key === "Tab") {
+                event.preventDefault();
+                const start = codeEditor.selectionStart;
+                const end = codeEditor.selectionEnd;
+                codeEditor.value =
+                    codeEditor.value.substring(0, start) + "    " +
+                    codeEditor.value.substring(end);
+                codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+            }
+
+            // Ctrl/Cmd + Enter runs the code
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault();
+                runCode();
+            }
+        });
+
+        // Load a starter program on first open
+        codeEditor.value = STARTERS[languageSelect.value];
+    </script>
+
+</body>
+
+</html>
